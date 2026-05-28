@@ -198,3 +198,35 @@ variable "github_token" {
   default     = ""
 }
 
+variable "service_path_static_scope" {
+  description = "Path to the static scope service directory"
+  type        = string
+  default = "static-files"
+}
+
+variable "service_spec_name_static_scope" {
+  description = "Name of the static scope service specification"
+  type        = string
+  default     = "Static Scope"
+}
+
+variable "service_spec_description_static_scope" {
+  description = "Description of the static scope service specification"
+  type        = string
+  default     = "Allows you to deploy static to S3"
+}
+
+
+variable "action_spec_names_static_scope" {
+  description = "List of action specification names for static scopes"
+  type        = list(string)
+  default = [
+    "create-scope",
+    "delete-scope",
+    "start-initial",
+    "start-blue-green",
+    "finalize-blue-green",
+    "rollback-deployment",
+    "delete-deployment"
+  ]
+}
