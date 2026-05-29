@@ -2,7 +2,7 @@
 # EKS Config
 ################################################################################
 module "eks" {
-  source                  = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/eks?ref=v3.5.0"
+  source                  = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/eks?ref=v3.5.1"
   aws_subnets_private_ids = ["subnet-0206f59084a7e11b2", "subnet-084be9ac751ddc1ce", "subnet-05ff0d9c62aa5af58"]
   aws_vpc_vpc_id          = "vpc-0d578d201b6aa60dd"
   name                    = var.cluster_name
@@ -34,7 +34,7 @@ module "eks" {
 # DNS Config
 ################################################################################
 module "dns" {
-  source      = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/dns?ref=v3.5.0"
+  source      = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/dns?ref=v3.5.1"
   domain_name = var.domain_name
   vpc_id      = "vpc-0d578d201b6aa60dd"
 }
@@ -43,7 +43,7 @@ module "dns" {
 # ACM Config
 ################################################################################
 module "acm" {
-  source      = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/acm?ref=v3.5.0"
+  source      = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/acm?ref=v3.5.1"
   domain_name = var.domain_name
   zone_id     = module.dns.public_zone_id
 }
@@ -129,7 +129,7 @@ module "acm" {
 # Code Repository
 ################################################################################
 module "nullplatform_code_repository" {
-  source                 = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/code_repository?ref=v3.5.0"
+  source                 = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/code_repository?ref=v3.5.1"
   nrn                    = var.nrn
   git_provider           = "github"
   github_installation_id = var.github_installation_id
@@ -140,7 +140,7 @@ module "nullplatform_code_repository" {
 # Cloud Providers Config
 ################################################################################
 module "nullplatform_cloud_provider" {
-  source                 = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/cloud/aws/cloud?ref=v3.5.0"
+  source                 = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/cloud/aws/cloud?ref=v3.5.1"
   domain_name            = var.domain_name
   hosted_private_zone_id = module.dns.private_zone_id
   hosted_public_zone_id  = module.dns.public_zone_id
@@ -151,14 +151,14 @@ module "nullplatform_cloud_provider" {
 # Asset Repository
 ################################################################################
 module "ecr_iam" {
-  source                    = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/iam/ecr?ref=v3.5.0"
+  source                    = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/iam/ecr?ref=v3.5.1"
   cluster_name              = module.eks.eks_cluster_name
   enable_cross_account_pull = true
   pull_account_ids          = ["017328201569", "763132995394"]
 }
 
 module "nullplatform_asset_repository" {
-  source                           = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/asset/ecr?ref=v3.5.0"
+  source                           = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/asset/ecr?ref=v3.5.1"
   nrn                              = var.nrn
   application_role_arn             = module.ecr_iam.application_role_arn
   build_workflow_access_key_id     = module.ecr_iam.build_workflow_access_key_id
@@ -171,16 +171,16 @@ module "nullplatform_asset_repository" {
 # Dimensions
 ################################################################################
 module "nullplatform_dimension" {
-  source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/dimension?ref=v3.5.0"
+  source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/dimension?ref=v3.5.1"
   nrn    = var.nrn
-  name   = "environment"
+  name   = "Environment"
 }
 
 ##############################################################################
 #Nullplatform Base
 ###############################################################################
 module "nullplatform_base" {
-  source                                = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/base?ref=v3.5.0"
+  source                                = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/base?ref=v3.5.1"
   np_api_key                            = var.np_api_key
   k8s_provider                          = var.k8s_provider
   gateway_enabled                       = true
@@ -200,7 +200,7 @@ module "nullplatform_base" {
 
 
 module "base_security" {
-  source                     = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/security?ref=v3.5.0"
+  source                     = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/security?ref=v3.5.1"
   cluster_name               = var.cluster_name
   cluster_security_group_id  = module.eks.eks_cluster_primary_security_group_id
   gateway_internal_enabled   = true
@@ -269,13 +269,20 @@ resource "aws_vpc_security_group_egress_rule" "private_gateway_to_cluster_traffi
 # Prometheus Config
 ################################################################################
 module "nullplatform_prometheus" {
-  source = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/commons/prometheus?ref=v3.5.0"
+  source = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/commons/prometheus?ref=v3.5.1"
 
   depends_on = [module.eks]
 }
 
+module "nullplatform_metrics" {
+  source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/metrics?ref=v3.5.1"
+  nrn    = var.nrn
+
+  depends_on = [module.nullplatform_prometheus]
+}
+
 module "agent" {
-  source                  = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/agent?ref=v3.5.0"
+  source                  = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/agent?ref=v3.5.1"
   cluster_name            = var.cluster_name
   nrn                     = var.nrn
   tags_selectors          = var.tags_selectors
@@ -306,7 +313,7 @@ module "agent" {
 }
 
 module "scope_definition" {
-  source                   = "git::https://github.com/nullplatform/tofu-modules.git///nullplatform/scope_definition?ref=v3.5.0"
+  source                   = "git::https://github.com/nullplatform/tofu-modules.git///nullplatform/scope_definition?ref=v3.5.1"
   nrn                      = var.nrn
   np_api_key               = var.np_api_key
   service_spec_name        = "AgentScope"
@@ -315,7 +322,7 @@ module "scope_definition" {
 }
 
 module "scope_definition_agent_association" {
-  source                   = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/scope_definition_agent_association?ref=v3.5.0"
+  source                   = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/scope_definition_agent_association?ref=v3.5.1"
   nrn                      = var.nrn
   tags_selectors           = var.tags_selectors
   api_key                  = module.scope_definition_agent_association_api_key.api_key
@@ -324,7 +331,7 @@ module "scope_definition_agent_association" {
 }
 
 module "scope_definition_agent_association_api_key" {
-  source             = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/api_key?ref=v3.5.0"
+  source             = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/api_key?ref=v3.5.1"
   type               = "scope_notification"
   nrn                = var.nrn
   specification_slug = "k8s"
@@ -334,7 +341,7 @@ module "scope_definition_agent_association_api_key" {
 ################################################################################
 
 module "agent_iam" {
-  source                              = "git::https://github.com/nullplatform/tofu-modules.git///infrastructure/aws/iam/agent?ref=v3.5.0"
+  source                              = "git::https://github.com/nullplatform/tofu-modules.git///infrastructure/aws/iam/agent?ref=v3.5.1"
   aws_iam_openid_connect_provider_arn = module.eks.eks_oidc_provider_arn
   # additional_policies = {
   #   "nullplatform_rds-postgres_rds_policy" = "arn:aws:iam::235494813897:policy/nullplatform_rds-postgres_rds_policy",
@@ -346,20 +353,20 @@ module "agent_iam" {
 }
 
 module "agent_api_key" {
-  source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/api_key?ref=v3.5.0"
+  source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/api_key?ref=v3.5.1"
   type   = "agent"
   nrn    = var.nrn
 }
 
 module "istio" {
-  source       = "git::https://github.com/nullplatform/tofu-modules.git///infrastructure/commons/istio?ref=v3.5.0"
+  source       = "git::https://github.com/nullplatform/tofu-modules.git///infrastructure/commons/istio?ref=v3.5.1"
   service_type = "ClusterIP"
 
   depends_on = [module.eks]
 }
 
 module "external_dns_iam" {
-  source                              = "git::https://github.com/nullplatform/tofu-modules.git///infrastructure/aws/iam/external_dns?ref=v3.5.0"
+  source                              = "git::https://github.com/nullplatform/tofu-modules.git///infrastructure/aws/iam/external_dns?ref=v3.5.1"
   aws_iam_openid_connect_provider_arn = module.eks.eks_oidc_provider_arn
   cluster_name                        = var.cluster_name
   hosted_zone_private_id              = module.dns.private_zone_id
@@ -367,7 +374,7 @@ module "external_dns_iam" {
 }
 
 module "external_dns" {
-  source            = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/commons/external_dns?ref=v3.5.0"
+  source            = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/commons/external_dns?ref=v3.5.2"
   aws_region        = var.aws_region
   dns_provider_name = var.dns_provider_name
   domain_filters    = var.domain_name
@@ -378,13 +385,13 @@ module "external_dns" {
   sources           = var.resources
   type              = "public"
   create_namespace  = true
-  label_filter      = "dns/zone-type=public"
+  label_filter = ""
 
   depends_on = [module.eks]
 }
 
 module "external_dns_private" {
-  source            = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/commons/external_dns?ref=v3.5.0"
+  source            = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/commons/external_dns?ref=v3.5.2"
   aws_region        = var.aws_region
   dns_provider_name = var.dns_provider_name
   domain_filters    = var.domain_name
@@ -395,7 +402,6 @@ module "external_dns_private" {
   sources           = var.resources
   type              = "private"
   create_namespace  = false
-  label_filter      = "dns/zone-type=private"
 
   depends_on = [module.eks]
 }
@@ -542,7 +548,7 @@ resource "kubernetes_ingress_v1" "alb_private" {
 
 
 # module "backend" {
-#   source        = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/backend?ref=v3.5.0"
+#   source        = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/backend?ref=v3.5.1"
 #   bucket_prefix = var.bucket_prefix
 #   aws_region    = var.aws_region
 # }
@@ -550,7 +556,7 @@ resource "kubernetes_ingress_v1" "alb_private" {
 #
 #
 # module "s3_policy" {
-#   source     = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/iam/s3?ref=v3.5.0"
+#   source     = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/iam/s3?ref=v3.5.1"
 #   bucket_id  = module.backend.bucket_name
 #   bucket_arn = module.backend.bucket_arn
 # }
@@ -560,7 +566,7 @@ resource "kubernetes_ingress_v1" "alb_private" {
 # # Scope Definition - Static Scope
 # # =============================================================================
 # module "scope_definition_static_scope" {
-#   source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/scope_definition?ref=v3.5.0"
+#   source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/scope_definition?ref=v3.5.1"
 #
 #   nrn        = var.nrn
 #   np_api_key = var.np_api_key
@@ -583,7 +589,7 @@ resource "kubernetes_ingress_v1" "alb_private" {
 # # Scope Configuration - Static Scope
 # # =============================================================================
 # module "scope_configuration_static_scope" {
-#   source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/scope_configuration?ref=v3.5.0"
+#   source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/scope_configuration?ref=v3.5.1"
 #
 #   nrn                       = var.nrn
 #   np_api_key                = var.np_api_key
