@@ -3,8 +3,8 @@
 ################################################################################
 module "eks" {
   source                  = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/eks?ref=v3.5.1"
-  aws_subnets_private_ids = ["subnet-0206f59084a7e11b2", "subnet-084be9ac751ddc1ce", "subnet-05ff0d9c62aa5af58"]
-  aws_vpc_vpc_id          = "vpc-0d578d201b6aa60dd"
+  aws_subnets_private_ids = ["subnet-0fae053a33dd05f6b", "subnet-05a1b51a391a8c5f6"]
+  aws_vpc_vpc_id          = "vpc-09d4c5c7d312bf967"
   name                    = var.cluster_name
   kubernetes_version      = "1.34"
   use_auto_mode           = false
@@ -16,18 +16,6 @@ module "eks" {
     provider_key_arn = "arn:aws:kms:us-east-1:235494813897:key/5d7dc04b-69e1-4ea4-9385-a891d61468f4"
   }
   authentication_mode = "API_AND_CONFIG_MAP"
-  access_entries = {
-    admin_sso = {
-      principal_arn = "arn:aws:iam::235494813897:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Administrator_cf6f7c1e79f4c2d3"
-      policy_associations = {
-        admin = {
-          policy_arn   = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
-          access_scope = { type = "cluster" }
-        }
-      }
-    }
-  }
-
 }
 
 ###############################################################################
@@ -36,7 +24,7 @@ module "eks" {
 module "dns" {
   source      = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/dns?ref=v3.5.1"
   domain_name = var.domain_name
-  vpc_id      = "vpc-0d578d201b6aa60dd"
+  vpc_id      = "vpc-09d4c5c7d312bf967"
 }
 
 ###############################################################################
@@ -173,7 +161,28 @@ module "nullplatform_asset_repository" {
 module "nullplatform_dimension" {
   source = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/dimension?ref=v3.5.1"
   nrn    = var.nrn
-  name   = "Environment"
+  name   = "scope"
+}
+
+module "dimension_value_production" {
+  source       = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/dimension_value?ref=v3.5.1"
+  dimension_id = module.nullplatform_dimension.id
+  name         = "production"
+  nrn          = var.nrn
+}
+
+module "dimension_value_staging" {
+  source       = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/dimension_value?ref=v3.5.1"
+  dimension_id = module.nullplatform_dimension.id
+  name         = "staging"
+  nrn          = var.nrn
+}
+
+module "dimension_value_development" {
+  source       = "git::https://github.com/nullplatform/tofu-modules.git//nullplatform/dimension_value?ref=v3.5.1"
+  dimension_id = module.nullplatform_dimension.id
+  name         = "development"
+  nrn          = var.nrn
 }
 
 ##############################################################################
@@ -206,7 +215,7 @@ module "base_security" {
   gateway_internal_enabled   = true
   additional_network_cidrs   = ["100.17.0.0/16"]
   health_check_rules_enabled = false
-  vpc_id                     = "vpc-0d578d201b6aa60dd"
+  vpc_id                     = "vpc-09d4c5c7d312bf967"
   network_cidr               = "10.16.0.0/16"
 }
 
@@ -305,7 +314,7 @@ module "agent" {
   }
   agent_repos_extra = [
     "https://${var.github_token}@github.com/pae-nullplatform/service.git#main",
-    "https://github.com/nullplatform/services.git#feature/avp-plugin"
+    "https://github.com/nullplatform/services.git#feature/istio-native-authz"
   ]
 
 
@@ -336,6 +345,24 @@ module "scope_definition_agent_association_api_key" {
   nrn                = var.nrn
   specification_slug = "k8s"
 }
+###############################################################################
+# AWS Load Balancer Controller
+################################################################################
+
+module "aws_load_balancer_controller_iam" {
+  source                              = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/iam/aws_load_balancer_controller_iam?ref=v3.5.1"
+  cluster_name                        = var.cluster_name
+  aws_iam_openid_connect_provider_arn = module.eks.eks_oidc_provider_arn
+}
+
+module "aws_load_balancer_controller" {
+  source       = "git::https://github.com/nullplatform/tofu-modules.git//infrastructure/aws/aws_load_balancer_controller?ref=v3.5.1"
+  cluster_name = var.cluster_name
+  vpc_id       = "vpc-09d4c5c7d312bf967"
+
+  depends_on = [module.aws_load_balancer_controller_iam]
+}
+
 ###############################################################################
 # Agent IAM
 ################################################################################
@@ -418,20 +445,6 @@ module "external_dns_private" {
 #   name = "k8s-np-test-helm-int"
 # }
 
-resource "kubernetes_ingress_class_v1" "alb" {
-  metadata {
-    name = "alb"
-    labels = {
-      "app.kubernetes.io/name" = "LoadBalancerController"
-    }
-  }
-
-  spec {
-    controller = "ingress.k8s.aws/alb"
-  }
-
-  depends_on = [module.eks]
-}
 
 resource "kubernetes_namespace_v1" "gateways" {
   metadata {
